@@ -158,7 +158,6 @@ const dom = {
   modeSwitch: null,     // Single "My tags" on/off switch (replaces All/Personalized)
   filterBadge: null,    // Selected-tag count on the filter button
   tagClear: null,       // "Clear" item at the end of the tag cloud
-  softFilterPill: null, // Shows the temporary WebMCP tag filter
   helpButton: null,
   filterButton: null,
   tagPanel: null,
@@ -535,7 +534,7 @@ function buildSlideIndex() {
           <div class="exit-slide-inner">
             <img src="assets/qr.png" alt="QR Code" class="exit-qr-code" />
             <div class="exit-message">
-              <p class="exit-label">📚 <a href="index_all.html"><strong>view all previous issues</strong></a></p>
+              <p class="exit-label">📚 <a href="../../index.html"><strong>view all previous issues</strong></a></p>
               <p class="exit-tagline">✨ see you next week!</p>
             </div>
           </div>
@@ -720,23 +719,6 @@ function enhanceTagControls() {
       </button>`;
   }
   dom.modeSwitch = dom.modeToggle?.querySelector('.mode-switch') ?? null;
-
-  // Pill shown while a temporary WebMCP filter is active; click to remove it
-  if (dom.modeToggle && !dom.softFilterPill) {
-    const pill = document.createElement('button');
-    pill.type = 'button';
-    pill.className = 'soft-filter-pill';
-    pill.hidden = true;
-    pill.innerHTML = '<span class="soft-filter-label"></span><span class="soft-filter-close" aria-hidden="true">&times;</span>';
-    pill.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      clearSoftFilter();
-      applyTagFilter();
-    });
-    dom.modeToggle.before(pill);
-    dom.softFilterPill = pill;
-  }
 
   if (dom.filterButton && !dom.filterButton.querySelector('.filter-badge')) {
     const badge = document.createElement('span');
@@ -2033,14 +2015,6 @@ function updateActiveTab() {
 }
 
 function updateModeToggle() {
-  if (dom.softFilterPill) {
-    const tag = state.softFilterTag;
-    dom.softFilterPill.hidden = !tag;
-    if (tag) {
-      dom.softFilterPill.querySelector('.soft-filter-label').textContent = tag;
-      dom.softFilterPill.title = `Temporary filter "${tag}" (not saved). Click to remove.`;
-    }
-  }
   if (!dom.modeSwitch) return;
   const on = state.mode === 'personalized';
   const count = state.selectedTags.size;
@@ -2048,8 +2022,6 @@ function updateModeToggle() {
   dom.modeSwitch.classList.toggle('on', on);
   // On, but nothing to filter by: everything is shown
   dom.modeSwitch.classList.toggle('idle', on && count === 0);
-  // A temporary WebMCP filter is driving the view instead
-  dom.modeSwitch.classList.toggle('overridden', state.softFilterTag !== null);
   dom.modeSwitch.title = on
     ? (count === 0
         ? 'No tags followed yet - showing everything. Open the tag panel to pick some.'
