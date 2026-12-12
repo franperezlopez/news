@@ -2,7 +2,7 @@ name: Deploy site to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, site-reorg]
     paths: [public/**, scripts/check_site.py, .github/workflows/pages.yml]
   workflow_dispatch:
 
