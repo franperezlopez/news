@@ -42,6 +42,10 @@ section { margin-top: 40px; }
 section h2 { font-size: 22px; margin: 0 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 section h2 span { color: var(--muted); font-size: 15px; font-weight: 400; margin-left: 8px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.grid.compact { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
+.card.compact { padding: 10px 12px; }
+.card.compact .week { font-size: 15px; }
+.card.compact .meta { padding: 0; }
 .card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line);
         border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit; transition: border-color .15s; }
 .card:hover { border-color: var(--accent); }
@@ -94,8 +98,23 @@ def issue_href(issue):
     return f"../{issue['year']}/{issue['week']:02d}/index.html"
 
 
+def compact_card(issue):
+    """Text-only card for issues without a preview image."""
+    year, week = issue["year"], issue["week"]
+    extras = "".join(f"<span>{EXTRA_LABELS[e]}</span>" for e in issue["extras"])
+    extras_block = f'<div class="extras">{extras}</div>' if extras else ""
+    return (
+        f'<a class="card compact" href="{issue_href(issue)}">'
+        f'<div class="meta"><div class="week">Week {week:02d}</div>'
+        f'<div class="dates">{html.escape(week_dates(year, week))}</div></div>'
+        f"{extras_block}</a>"
+    )
+
+
 def card(issue):
     year, week = issue["year"], issue["week"]
+    if not issue["og_url"]:
+        return compact_card(issue)
     if issue["og_url"]:
         thumb = f'<div class="thumb" style="background-image:url(\'{issue["og_url"]}\')"></div>'
     else:
@@ -119,10 +138,13 @@ def render_hub(issues):
     sections = []
     for y in years:
         year_issues = [i for i in issues if i["year"] == y]
-        cards = "".join(card(i) for i in year_issues)
+        with_preview = [i for i in year_issues if i["og_url"]]
+        without = [i for i in year_issues if not i["og_url"]]
+        grids = f'<div class="grid">{"".join(card(i) for i in with_preview)}</div>' if with_preview else ""
+        if without:
+            grids += f'<div class="grid compact">{"".join(compact_card(i) for i in without)}</div>'
         sections.append(
-            f'<section id="y{y}"><h2>{y}<span>{len(year_issues)} issues</span></h2>'
-            f'<div class="grid">{cards}</div></section>'
+            f'<section id="y{y}"><h2>{y}<span>{len(year_issues)} issues</span></h2>{grids}</section>'
         )
 
     hero = ""
