@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Build the archive hub at docs/index.html.
+"""Build the site's generated pages from the issue folders.
 
-The hub is generated from the issue folders docs/<year>/<week>/ (ISO weeks),
-so adding an issue only needs its page to exist. Preview images are read from
-the R2 bucket when the matching og_image.jpg exists locally.
+- public/archive/index.html : archive hub, grouped by year
+- public/index.html         : redirect to the latest issue
+- public/.nojekyll          : keeps GitHub Pages from processing the output
+
+Issues are read from public/<year>/<week>/index.html (ISO weeks). Preview
+images come from the R2 bucket when the matching og_image.jpg exists locally.
 """
 
 import datetime
@@ -11,7 +14,7 @@ import html
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = ROOT / "docs"
+PUBLIC = ROOT / "public"
 ASSETS = ROOT / "assets"
 R2_URL = "https://pub-a487484fbe344fe49a0e3237a2c1fafc.r2.dev"
 
@@ -57,7 +60,7 @@ footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px
 
 def load_issues():
     issues = []
-    for year_dir in DOCS.glob("[0-9][0-9][0-9][0-9]"):
+    for year_dir in PUBLIC.glob("[0-9][0-9][0-9][0-9]"):
         for week_dir in year_dir.glob("[0-9][0-9]"):
             if not (week_dir / "index.html").exists():
                 continue
@@ -86,9 +89,13 @@ def week_dates(year, week):
     return f"{start:%b} {start.day} – {end:%b} {end.day}"
 
 
+def issue_href(issue):
+    """Link from archive/ (one level below public/) to an issue."""
+    return f"../{issue['year']}/{issue['week']:02d}/index.html"
+
+
 def card(issue):
     year, week = issue["year"], issue["week"]
-    href = f"{year}/{week:02d}/index.html"
     if issue["og_url"]:
         thumb = f'<div class="thumb" style="background-image:url(\'{issue["og_url"]}\')"></div>'
     else:
@@ -96,14 +103,14 @@ def card(issue):
     extras = "".join(f"<span>{EXTRA_LABELS[e]}</span>" for e in issue["extras"])
     extras_block = f'<div class="extras">{extras}</div>' if extras else ""
     return (
-        f'<a class="card" href="{href}">{thumb}'
+        f'<a class="card" href="{issue_href(issue)}">{thumb}'
         f'<div class="meta"><div class="week">Week {week:02d}</div>'
         f'<div class="dates">{html.escape(week_dates(year, week))}</div></div>'
         f"{extras_block}</a>"
     )
 
 
-def render(issues):
+def render_hub(issues):
     years = sorted({i["year"] for i in issues}, reverse=True)
     latest = issues[0] if issues else None
     total = len(issues)
@@ -120,7 +127,7 @@ def render(issues):
 
     hero = ""
     if latest:
-        hero = (f'<a class="hero" href="{latest["year"]}/{latest["week"]:02d}/index.html">'
+        hero = (f'<a class="hero" href="{issue_href(latest)}">'
                 f'Latest issue: {latest["year"]} · week {latest["week"]:02d}</a>')
 
     return f"""<!DOCTYPE html>
@@ -147,12 +154,35 @@ def render(issues):
 """
 
 
+def render_root_redirect(latest):
+    target = f"{latest['year']}/{latest['week']:02d}/index.html"
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="refresh" content="0;url={target}">
+    <link rel="canonical" href="{target}">
+    <title>ML NEWS / Redirecting to the latest issue</title>
+    <script>location.replace("{target}");</script>
+</head>
+<body>
+    <p>Redirecting to the latest issue: <a href="{target}">{target}</a></p>
+</body>
+</html>
+"""
+
+
 def main():
     issues = load_issues()
-    out = DOCS / "index.html"
-    out.write_text(render(issues), encoding="utf-8")
-    (DOCS / ".nojekyll").touch()
-    print(f"Hub generated: {out} ({len(issues)} issues)")
+    archive_dir = PUBLIC / "archive"
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    (archive_dir / "index.html").write_text(render_hub(issues), encoding="utf-8")
+    if issues:
+        (PUBLIC / "index.html").write_text(render_root_redirect(issues[0]), encoding="utf-8")
+    (PUBLIC / ".nojekyll").touch()
+    print(f"Archive: {archive_dir / 'index.html'} ({len(issues)} issues)")
+    if issues:
+        print(f"Root redirect -> {issues[0]['year']}/{issues[0]['week']:02d}")
 
 
 if __name__ == "__main__":
