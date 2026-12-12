@@ -2,3 +2,15 @@
 .python-version
 .vscode/*
 uv.lock
+.DS_Store
+notebooks/*
+**/__pycache__/*
+cookies.json
+
+assets/*
+
+# Local-only (not site content)
+.rclone.config
+.venv/
+phoenix/
+scratch/
